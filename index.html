@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FireProbe Lab — Vulnerabilidad de Manejo de Excepciones</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Syne:wght@400;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrapper">
+
+  <!-- ── Header ── -->
+  <header>
+    <div class="badge">Laboratorio de Seguridad · CWE-209</div>
+    <h1>FireProbe <span>Lab</span></h1>
+    <p>// Vulnerabilidad: Manejo Inadecuado de Excepciones en Firebase / Firestore</p>
+  </header>
+
+  <!-- ── Firebase Config ── -->
+  <div class="config-panel">
+    <div class="section-label">01 — Configuración Firebase</div>
+    <div class="grid-2">
+      <div class="field">
+        <label for="apiKey">API Key</label>
+        <input type="text" id="apiKey" placeholder="AIzaSy..." />
+      </div>
+      <div class="field">
+        <label for="projectId">Project ID</label>
+        <input type="text" id="projectId" placeholder="mi-proyecto-firebase" />
+      </div>
+      <div class="field">
+        <label for="authDomain">Auth Domain</label>
+        <input type="text" id="authDomain" placeholder="proyecto.firebaseapp.com" />
+      </div>
+      <div class="field">
+        <label for="appId">App ID</label>
+        <input type="text" id="appId" placeholder="1:123:web:abc..." />
+      </div>
+    </div>
+
+    <!-- Status bar -->
+    <div class="status-bar">
+      <div class="dot" id="authDot"></div>
+      <span class="status-label">Estado:</span>
+      <span id="authStatus" style="color:var(--text-dim);font-family:var(--font-code);font-size:.75rem;">Sin inicializar</span>
+      <span class="status-label" style="margin-left:12px">UID:</span>
+      <span class="uid-val" id="uidDisplay">—</span>
+      <div style="flex:1"></div>
+      <button class="btn btn-primary" id="initBtn" onclick="initFirebase()">
+        <span>Inicializar</span>
+        <div class="spinner" id="initSpinner"></div>
+      </button>
+    </div>
+  </div>
+
+  <!-- ── Search ── -->
+  <div class="search-panel">
+    <div class="section-label">02 — Búsqueda de Perfil (Vulnerable)</div>
+    <div class="search-row">
+      <div class="field">
+        <label for="profileId">ID de Perfil en /perfiles/{id}</label>
+        <input type="text" id="profileId" placeholder="Ej: perfil_001" />
+      </div>
+      <button class="btn btn-primary" id="searchBtn" onclick="buscarPerfil()" disabled>
+        <span>Buscar</span>
+        <div class="spinner" id="searchSpinner"></div>
+      </button>
+      <button class="btn btn-ghost" onclick="limpiarResultados()">Limpiar</button>
+    </div>
+  </div>
+
+  <!-- ── Results ── -->
+  <div class="results-panel">
+    <div class="results-header">
+      <div class="section-label" style="margin:0">03 — Resultados</div>
+      <div class="result-state state-idle" id="resultState">● ESPERANDO</div>
+    </div>
+    <div class="results-body">
+
+      <!-- Placeholder -->
+      <div class="placeholder" id="placeholder">
+        <div class="icon">◈</div>
+        <p>Inicializa Firebase y realiza una búsqueda para ver los resultados.</p>
+      </div>
+
+      <!-- Profile card (success) -->
+      <div class="profile-card" id="profileCard">
+        <div class="profile-header">
+          <div class="avatar" id="profileAvatar">👤</div>
+          <div>
+            <div class="profile-name" id="profileName">—</div>
+            <div class="profile-role" id="profileRole">—</div>
+          </div>
+        </div>
+        <div class="data-grid" id="profileData"></div>
+      </div>
+
+      <!-- Error box (vulnerable) -->
+      <div class="error-box" id="errorBox">
+        <div class="error-header">
+          <div class="error-icon" id="errorIcon">⚠</div>
+          <div>
+            <div class="error-title" id="errorTitle">Error de Firestore</div>
+            <div class="error-subtitle" id="errorSubtitle">—</div>
+          </div>
+        </div>
+
+        <!-- VULNERABLE: Raw error exposed to the DOM -->
+        <div class="vuln-label">DUMP DE ERROR — Expuesto al cliente (VULNERABLE)</div>
+        <div class="error-dump" id="errorDump">Esperando error...</div>
+
+        <!-- Attacker insight -->
+        <div class="attacker-note" id="attackerNote" style="display:none">
+          <strong>💀 Vista del Atacante →</strong><br/>
+          <span id="attackerText">—</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Info strip ── -->
+  <div class="info-strip">
+    <div class="info-card danger">
+      <div class="ic-label">CWE</div>
+      <div class="ic-val">CWE-209</div>
+      <div class="ic-sub">Generation of Error Message<br>Containing Sensitive Information</div>
+    </div>
+    <div class="info-card warn">
+      <div class="ic-label">Impacto</div>
+      <div class="ic-val">Enumeración</div>
+      <div class="ic-sub">Distinción entre doc inexistente<br>vs. acceso denegado</div>
+    </div>
+    <div class="info-card ok">
+      <div class="ic-label">Mitigación</div>
+      <div class="ic-val">Catch genérico</div>
+      <div class="ic-sub">Loguear detalles en servidor,<br>mostrar mensaje genérico</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- ── Firebase SDK (modular CDN) ── -->
+<script type="module">
+  // ═══════════════════════════════════════════════════════════════
+  // FireProbe Lab — Aplicación vulnerable (propósito educativo)
+  // ═══════════════════════════════════════════════════════════════
+
+  import { initializeApp, getApps, deleteApp } from
+    'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+  import { getAuth, signInAnonymously, onAuthStateChanged } from
+    'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+  import { getFirestore, doc, getDoc } from
+    'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+
+  // ── Referencia a elementos del DOM
+  const authDot      = document.getElementById('authDot');
+  const authStatus   = document.getElementById('authStatus');
+  const uidDisplay   = document.getElementById('uidDisplay');
+  const initBtn      = document.getElementById('initBtn');
+  const initSpinner  = document.getElementById('initSpinner');
+  const searchBtn    = document.getElementById('searchBtn');
+  const searchSpinner= document.getElementById('searchSpinner');
+  const resultState  = document.getElementById('resultState');
+  const placeholder  = document.getElementById('placeholder');
+  const profileCard  = document.getElementById('profileCard');
+  const errorBox     = document.getElementById('errorBox');
+
+  let db, auth;
+
+  // ── Exponer funciones al ámbito global para onclick
+  window.initFirebase = async function () {
+    const apiKey     = document.getElementById('apiKey').value.trim();
+    const projectId  = document.getElementById('projectId').value.trim();
+    const authDomain = document.getElementById('authDomain').value.trim();
+    const appId      = document.getElementById('appId').value.trim();
+
+    if (!apiKey || !projectId) {
+      showToast('Ingresa al menos API Key y Project ID', 'err');
+      return;
+    }
+
+    // Destruir app previa si existe
+    if (getApps().length) await deleteApp(getApps()[0]);
+
+    setLoading(initBtn, initSpinner, true);
+
+    try {
+      const app = initializeApp({ apiKey, authDomain, projectId, appId });
+      auth = getAuth(app);
+      db   = getFirestore(app);
+
+      // ── Autenticación anónima (el UID no coincidirá con userId de los perfiles)
+      await signInAnonymously(auth);
+
+      onAuthStateChanged(auth, user => {
+        if (user) {
+          authDot.className    = 'dot online';
+          authStatus.textContent = 'Autenticado anónimamente';
+          authStatus.style.color = 'var(--success)';
+          uidDisplay.textContent = user.uid;
+          searchBtn.disabled   = false;
+          showToast('Firebase inicializado ✓', 'ok');
+        }
+      });
+
+    } catch (err) {
+      authDot.className      = 'dot error';
+      authStatus.textContent = 'Error al inicializar';
+      authStatus.style.color = 'var(--accent2)';
+      showToast('Error: ' + err.message, 'err');
+    } finally {
+      setLoading(initBtn, initSpinner, false);
+    }
+  };
+
+  // ══════════════════════════════════════════════════
+  // FUNCIÓN VULNERABLE — Manejo inadecuado de errores
+  // ══════════════════════════════════════════════════
+  window.buscarPerfil = async function () {
+    const idPerfil = document.getElementById('profileId').value.trim();
+
+    if (!idPerfil) {
+      showToast('Ingresa un ID de perfil', 'err');
+      return;
+    }
+
+    setLoading(searchBtn, searchSpinner, true);
+    resetResultados();
+
+    try {
+      // Consulta directa a Firestore — sin validaciones previas
+      const docRef  = doc(db, 'perfiles', idPerfil);
+      const docSnap = await getDoc(docRef);
+
+      if (docSnap.exists()) {
+        // ── Documento encontrado y accesible
+        mostrarPerfil(idPerfil, docSnap.data());
+      } else {
+        // ── Documento NO existe
+        // VULNERABLE: se genera un objeto de error personalizado y se vuelca al DOM
+        const syntheticError = {
+          code:    'firestore/not-found',
+          message: `No such document: /perfiles/${idPerfil}`,
+          path:    `projects/${document.getElementById('projectId').value.trim()}/databases/(default)/documents/perfiles/${idPerfil}`,
+          status:  404
+        };
+        // ⚠ Anti-patrón: volcado del error directamente al DOM
+        mostrarError(syntheticError, 'not-found');
+      }
+
+    } catch (err) {
+      // ── Error de permisos u otro error de Firestore
+      // VULNERABLE: el objeto error completo de Firebase se vuelca al DOM
+      // incluyendo err.code ('permission-denied'), err.message, stack, etc.
+      const errorObj = {
+        code:       err.code    || 'unknown',
+        message:    err.message || String(err),
+        serverCode: err.serverCode || null,
+        name:       err.name    || 'FirebaseError',
+        customData: err.customData || {},
+        stack:      err.stack ? err.stack.split('\n').slice(0,4).join('\n') : undefined
+      };
+      // ⚠ Anti-patrón: JSON.stringify del error expuesto en el DOM
+      mostrarError(errorObj, 'permission-denied');
+    } finally {
+      setLoading(searchBtn, searchSpinner, false);
+    }
+  };
+
+  window.limpiarResultados = function () {
+    resetResultados();
+    document.getElementById('profileId').value = '';
+  };
+
+  // ── Renderizado de perfil exitoso
+  function mostrarPerfil(id, data) {
+    setState('success', '● PERFIL ENCONTRADO');
+
+    const emojiMap = { admin: '🔐', usuario: '👤', moderador: '🛡', developer: '💻' };
+    document.getElementById('profileAvatar').textContent =
+      emojiMap[data.rol?.toLowerCase()] || '👤';
+    document.getElementById('profileName').textContent = data.nombre || id;
+    document.getElementById('profileRole').textContent = data.rol || 'Sin rol';
+
+    const campos = [
+      { key: 'Email',          val: data.email },
+      { key: 'userId',         val: data.userId },
+      { key: 'Plan',           val: data.plan },
+      { key: 'Tarjeta',        val: data.tarjetaCredito, sensitive: true },
+      { key: 'Documento',      val: data.documento,      sensitive: true },
+      { key: 'Teléfono',       val: data.telefono },
+      { key: 'Creado',         val: data.creado },
+      { key: 'Último acceso',  val: data.ultimoAcceso },
+    ];
+
+    const grid = document.getElementById('profileData');
+    grid.innerHTML = campos.filter(c => c.val).map(c =>
+      `<div class="data-cell">
+        <div class="key">${c.key}</div>
+        <div class="val${c.sensitive ? ' sensitive' : ''}" title="${c.sensitive ? 'Click/hover para revelar' : ''}">${c.val}</div>
+      </div>`
+    ).join('');
+
+    placeholder.style.display = 'none';
+    profileCard.classList.add('visible');
+    profileCard.classList.add('slide-in');
+  }
+
+  // ── Renderizado vulnerable de error
+  function mostrarError(errObj, tipo) {
+    const isPermission = tipo === 'permission-denied' ||
+                         (errObj.code && errObj.code.includes('permission'));
+    const isNotFound   = tipo === 'not-found' ||
+                         (errObj.code && errObj.code.includes('not-found'));
+
+    if (isPermission) {
+      setState('denied', '● PERMISO DENEGADO');
+      document.getElementById('errorIcon').textContent   = '🚫';
+      document.getElementById('errorTitle').textContent  = 'Permiso Denegado';
+      document.getElementById('errorSubtitle').textContent =
+        'El usuario autenticado no tiene acceso a este documento.';
+      document.getElementById('attackerNote').style.display = 'block';
+      document.getElementById('attackerText').innerHTML =
+        `El código <code style="color:var(--accent)">permission-denied</code> confirma que el documento <strong>SÍ EXISTE</strong>
+        pero el usuario no tiene permisos. Esto permite enumerar IDs válidos.
+        Diferente a <code style="color:var(--accent)">not-found</code> que indica que el documento no existe.`;
+    } else if (isNotFound) {
+      setState('error', '● NO ENCONTRADO');
+      document.getElementById('errorIcon').textContent   = '🔍';
+      document.getElementById('errorTitle').textContent  = 'Documento No Encontrado';
+      document.getElementById('errorSubtitle').textContent =
+        'El ID ingresado no corresponde a ningún documento en la colección.';
+      document.getElementById('attackerNote').style.display = 'block';
+      document.getElementById('attackerText').innerHTML =
+        `El código <code style="color:var(--accent)">not-found</code> confirma que este ID <strong>NO EXISTE</strong> en la base de datos.
+        Combinando con <code style="color:var(--accent)">permission-denied</code>, un atacante puede distinguir
+        cuáles IDs son válidos y cuáles no, usando fuerza bruta.`;
+    } else {
+      setState('error', '● ERROR');
+      document.getElementById('errorIcon').textContent   = '⚡';
+      document.getElementById('errorTitle').textContent  = 'Error de Firestore';
+      document.getElementById('errorSubtitle').textContent = errObj.code || 'Error desconocido';
+    }
+
+    // ⚠⚠⚠ LÍNEA VULNERABLE: volcado del error al DOM sin filtrar ⚠⚠⚠
+    // En una app segura, esto NUNCA debería llegar al cliente.
+    document.getElementById('errorDump').innerHTML = jsonColorize(errObj);
+
+    placeholder.style.display = 'none';
+    errorBox.classList.add('visible');
+    errorBox.classList.add('slide-in');
+  }
+
+  // ── Colorizar JSON para visualización
+  function jsonColorize(obj) {
+    const json = JSON.stringify(obj, null, 2);
+    return json
+      .replace(/"([^"]+)":/g, '<span class="key">"$1"</span>:')
+      .replace(/: "([^"]*)"/g, ': <span class="str">"$1"</span>')
+      .replace(/: (\d+)/g, ': <span class="num">$1</span>')
+      .replace(/: (true|false)/g, ': <span class="bool">$1</span>')
+      .replace(/: null/g, ': <span class="bool">null</span>');
+  }
+
+  function setState(type, label) {
+    resultState.className = `result-state state-${type}`;
+    resultState.textContent = label;
+  }
+
+  function resetResultados() {
+    placeholder.style.display = 'block';
+    profileCard.classList.remove('visible', 'slide-in');
+    errorBox.classList.remove('visible', 'slide-in');
+    document.getElementById('attackerNote').style.display = 'none';
+    setState('idle', '● ESPERANDO');
+    document.getElementById('profileData').innerHTML = '';
+    document.getElementById('errorDump').textContent = 'Esperando error...';
+  }
+
+  function setLoading(btn, spinner, on) {
+    btn.disabled = on;
+    spinner.style.display = on ? 'block' : 'none';
+  }
+
+  // ── Toast notifications
+  function showToast(msg, type = '') {
+    const t = document.getElementById('toast');
+    t.textContent  = msg;
+    t.className    = `toast ${type} show`;
+    clearTimeout(window._toastTimer);
+    window._toastTimer = setTimeout(() => { t.className = `toast ${type}`; }, 3200);
+  }
+</script>
+</body>
+</html>
