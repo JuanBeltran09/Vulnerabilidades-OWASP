@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bulk Upload - Firestore</title>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; background: #0f172a; color: #e2e8f0; padding: 20px; }
+    pre { background: #1e2937; padding: 15px; border-radius: 8px; max-height: 70vh; overflow-y: auto; }
+    .success { color: #4ade80; }
+    .error { color: #f87171; }
+  </style>
+</head>
+<body>
+  <h1>🚀 Subiendo perfiles a Firestore</h1>
+  <p>Proyecto: <strong>vulnerabilidad-owasp</strong></p>
+  <button onclick="uploadPerfiles()" style="padding:10px 20px; font-size:16px; margin:10px 0;">
+    Iniciar Subida de 102 Perfiles
+  </button>
+  <pre id="log">Esperando acción...</pre>
+
+  <script>
+    // ==================== CONFIGURACIÓN FIREBASE ====================
+    const firebaseConfig = {
+      apiKey: "AIzaSyAJ1ml_H9QCtk617yRQu-amMlpT1BErsIg",
+      authDomain: "vulnerabilidad-owasp.firebaseapp.com",
+      projectId: "vulnerabilidad-owasp",
+      storageBucket: "vulnerabilidad-owasp.firebasestorage.app",
+      messagingSenderId: "49802892868",
+      appId: "1:49802892868:web:34f58166c3ff68f9e94e11",
+      measurementId: "G-KF64XPWGS4"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+
+    // ==================== DATOS ====================
+    let perfiles = [
+      {
+        id: 'perfil_001',
+        data: {
+          nombre: 'Ana García',
+          rol: 'admin',
+          email: 'ana@empresa.com',
+          plan: 'Enterprise',
+          tarjetaCredito: '4111-1111-1111-1111',
+          documento: '12345678A',
+          telefono: '+34 600 000 001',
+          userId: 'UID_DE_ANA',
+          creado: '2024-01-15',
+          ultimoAcceso: '2024-12-01'
+        }
+      },
+      {
+        id: 'perfil_002',
+        data: {
+          nombre: 'Luis Martínez',
+          rol: 'developer',
+          email: 'luis@empresa.com',
+          plan: 'Pro',
+          tarjetaCredito: '5500-0000-0000-0004',
+          documento: '87654321B',
+          telefono: '+34 600 000 002',
+          userId: 'UID_DE_LUIS',
+          creado: '2024-03-20',
+          ultimoAcceso: '2024-11-28'
+        }
+      }
+    ];
+
+    // Generar 100 perfiles más automáticamente
+    for (let i = 3; i <= 102; i++) {
+      perfiles.push({
+        id: `perfil_${String(i).padStart(3, '0')}`,
+        data: {
+          nombre: `Usuario ${i}`,
+          rol: (i % 7 === 0) ? 'admin' : (i % 3 === 0) ? 'developer' : 'user',
+          email: `usuario${i}@empresa.com`,
+          plan: (i % 4 === 0) ? 'Enterprise' : (i % 2 === 0) ? 'Pro' : 'Basic',
+          tarjetaCredito: `${Math.floor(4000 + Math.random()*999)}-${Math.floor(1000 + Math.random()*8999)}-${Math.floor(1000 + Math.random()*8999)}-${Math.floor(1000 + Math.random()*8999)}`,
+          documento: `${Math.floor(10000000 + Math.random()*89999999)}X`,
+          telefono: `+34 600 ${Math.floor(100000 + Math.random()*899999)}`,
+          userId: `UID_USUARIO_${i}`,
+          creado: `2024-${String(Math.floor(1 + Math.random()*12)).padStart(2, '0')}-${String(Math.floor(1 + Math.random()*28)).padStart(2, '0')}`,
+          ultimoAcceso: '2025-04-01'
+        }
+      });
+    }
+
+    // ==================== FUNCIÓN DE SUBIDA ====================
+    async function uploadPerfiles() {
+      const log = document.getElementById('log');
+      log.textContent = `Iniciando subida de ${perfiles.length} perfiles...\n\n`;
+
+      let success = 0;
+      let failed = 0;
+
+      for (let perfil of perfiles) {
+        try {
+          await db.collection('perfiles').doc(perfil.id).set(perfil.data);
+          log.textContent += `✅ ${perfil.id} → ${perfil.data.nombre}\n`;
+          success++;
+        } catch (error) {
+          log.textContent += `❌ Error en ${perfil.id}: ${error.message}\n`;
+          failed++;
+        }
+
+        // Pequeña pausa para evitar límites de Firestore
+        await new Promise(resolve => setTimeout(resolve, 250));
+      }
+
+      log.textContent += `\n🎉 ¡Proceso finalizado!\n`;
+      log.textContent += `✅ Subidos correctamente: ${success}\n`;
+      log.textContent += `❌ Fallidos: ${failed}\n`;
+    }
+
+    // Auto-ejecutar al cargar (opcional)
+    // window.onload = uploadPerfiles;
+  </script>
+</body>
+</html>

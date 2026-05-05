@@ -21,6 +21,7 @@ En el contexto de **Firebase/Firestore**, esta vulnerabilidad permite a un ataca
 2. En el menú lateral, ir a **Firestore Database → Crear base de datos**.
 3. Empezar en **modo prueba** (luego aplicar reglas restrictivas).
 4. Ir a **Configuración del proyecto → Aplicaciones web** y registrar una app para obtener las credenciales (`apiKey`, `authDomain`, `projectId`, `appId`).
+5. Ir a **Authentication → Método de acceso** y habilitar el anónimo.
 
 ### 2. Definir reglas de seguridad restrictivas
 
@@ -43,57 +44,6 @@ service cloud.firestore {
 }
 ```
 
-### 3. Insertar documentos de prueba
-
-Puedes usar la consola de Firestore o el siguiente script Node.js:
-
-```js
-// seed.js — Ejecutar: node seed.js
-const { initializeApp, cert } = require('firebase-admin/app');
-const { getFirestore }        = require('firebase-admin/firestore');
-const serviceAccount = require('./serviceAccountKey.json');
-
-initializeApp({ credential: cert(serviceAccount) });
-const db = getFirestore();
-
-const perfiles = [
-  {
-    id: 'perfil_001',
-    data: {
-      nombre: 'Ana García',       rol: 'admin',
-      email:  'ana@empresa.com',  plan: 'Enterprise',
-      tarjetaCredito: '4111-1111-1111-1111',
-      documento: '12345678A',     telefono: '+34 600 000 001',
-      userId: 'UID_DE_ANA',       creado: '2024-01-15',
-      ultimoAcceso: '2024-12-01'
-    }
-  },
-  {
-    id: 'perfil_002',
-    data: {
-      nombre: 'Luis Martínez',    rol: 'developer',
-      email:  'luis@empresa.com', plan: 'Pro',
-      tarjetaCredito: '5500-0000-0000-0004',
-      documento: '87654321B',     telefono: '+34 600 000 002',
-      userId: 'UID_DE_LUIS',      creado: '2024-03-20',
-      ultimoAcceso: '2024-11-28'
-    }
-  },
-  // Agrega más perfiles según sea necesario
-];
-
-(async () => {
-  for (const p of perfiles) {
-    await db.collection('perfiles').doc(p.id).set(p.data);
-    console.log(`Insertado: ${p.id}`);
-  }
-  process.exit(0);
-})();
-```
-
-> ⚠️ Los `userId` en los documentos deben ser diferentes al UID anónimo generado por la app para que las reglas denieguen el acceso.
-
----
 
 ## 🎨 Diseño de la Aplicación Web
 

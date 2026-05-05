@@ -25,19 +25,19 @@
     <div class="grid-2">
       <div class="field">
         <label for="apiKey">API Key</label>
-        <input type="text" id="apiKey" placeholder="AIzaSy..." />
+        <input type="text" id="apiKey" placeholder="AIzaSy..." value="AIzaSyAJ1ml_H9QCtk617yRQu-amMlpT1BErsIg" />
       </div>
       <div class="field">
         <label for="projectId">Project ID</label>
-        <input type="text" id="projectId" placeholder="mi-proyecto-firebase" />
+        <input type="text" id="projectId" placeholder="mi-proyecto-firebase"  value="vulnerabilidad-owasp"/>
       </div>
       <div class="field">
         <label for="authDomain">Auth Domain</label>
-        <input type="text" id="authDomain" placeholder="proyecto.firebaseapp.com" />
+        <input type="text" id="authDomain" placeholder="proyecto.firebaseapp.com" value="vulnerabilidad-owasp.firebaseapp.com"/>
       </div>
       <div class="field">
         <label for="appId">App ID</label>
-        <input type="text" id="appId" placeholder="1:123:web:abc..." />
+        <input type="text" id="appId" placeholder="1:123:web:abc..." value="1:49802892868:web:34f58166c3ff68f9e94e11"/>
       </div>
     </div>
 
@@ -240,7 +240,20 @@
 
       if (docSnap.exists()) {
         // ── Documento encontrado y accesible
-        mostrarPerfil(idPerfil, docSnap.data());
+        const data = docSnap.data();
+
+        // 🔐 Simulas control de acceso
+        if (data.userId !== auth.currentUser.uid) {
+          // ⚠️ Existe pero sin permiso
+          mostrarError({
+            code: 'permission-denied',
+            message: 'Acceso denegado'
+          }, 'permission-denied');
+        } else {
+          // ✅ Acceso permitido
+          mostrarPerfil(idPerfil, data);
+        }
+
       } else {
         // ── Documento NO existe
         // VULNERABLE: se genera un objeto de error personalizado y se vuelca al DOM
